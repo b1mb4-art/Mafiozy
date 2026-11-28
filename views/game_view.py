@@ -2,7 +2,7 @@ import arcade
 
 from net import Client
 from utils import PacketKey, MatchState, ActionKey, WeaponType
-from scripts import Player, Level, Pistol, Bullet, Weapon
+from scripts import Player, Level, Pistol, Bullet, Weapon, Body
 
 from config import *
 
@@ -12,11 +12,13 @@ class GameView(arcade.View):
         self.background_color = (55, 55, 55)
 
         self.client: Client = self.window.client
+        self.id = self.client.player_id
         
         self.current_level_name = ""
         self.level = Level()
         
-        self.all_players = arcade.SpriteList()
+        self.all_players = dict()
+        self.player_sprites = arcade.SpriteList()
         self.load_players()
         self.action = PLAYER_DIRECTION.copy()
 
@@ -28,13 +30,18 @@ class GameView(arcade.View):
         self.bullet_sprites = arcade.SpriteList()
         self.all_bullets = {}
         self.delet_bullets = list()
+        
+        self.body_sprites = arcade.SpriteList()
+        self.all_bodies = dict()
+        self.delet_bodies = list()
     
     def on_draw(self):
         """ Цикл отрисовки """
         self.clear()
         
         self.level.get_drawing_sprites().draw()        
-        self.all_players.draw()
+        self.body_sprites.draw()
+        self.player_sprites.draw()
         self.weapon_sprites.draw()
         self.bullet_sprites.draw()
     
@@ -45,14 +52,16 @@ class GameView(arcade.View):
             self.current_level_name = self.client.current_level_name
             self.load_level()
         
-        self.all_players.update()
+        self.player_sprites.update()
         
-        self.move_players()
+        self.update_player()
         self.update_weapons()
         self.update_bullets()
+        self.update_bodies()
         
         self.remove_bullet()
         self.remove_weapon()
+        self.remove_body()
         
         self.client.set_player_action(self.action)
         
@@ -98,23 +107,68 @@ class GameView(arcade.View):
         
     def load_players(self):
         for pid, client_player in self.client.all_players.items():
-            player = Player(id=pid)
+            if pid == self.id:
+                color = (0, 0, 255)
+            else:
+                color = (255, 0, 0)
+            player = Player(id=pid, color=color)
             player.set_pos(client_player[PacketKey.X], client_player[PacketKey.Y])
-            self.all_players.append(player)
+            self.player_sprites.append(player)
+            self.all_players[pid] = player
     
-    def move_players(self):
+    def update_player(self):
         players_data, _ = self.client.get_players_info()
 
-        for player in list(self.all_players):
-            if player.id not in players_data:
-                player.remove_from_sprite_lists()
-                continue
+        # for player in list(self.player_sprites):
+        #     if player.id not in players_data:
+        #         player.remove_from_sprite_lists()
+        #         continue
+        #     if not players_data[player.id].get(PacketKey.IS_ALIVE):
+        #         player.remove_from_sprite_lists()
+        #         continue
 
-            player.set_pos(
-                x=players_data[player.id][PacketKey.X],
-                y=players_data[player.id][PacketKey.Y]
+        #     player.set_pos(
+        #         x=players_data[player.id][PacketKey.X],
+        #         y=players_data[player.id][PacketKey.Y]
+        #     )
+
+        for pid, player in players_data.items():
+            if not player.get(PacketKey.IS_ALIVE):
+                if self.all_players[pid] in self.player_sprites:
+                    self.all_players[pid].remove_from_sprite_lists()
+                continue
+            if self.all_players[pid] not in self.player_sprites:
+                self.player_sprites.append(self.all_players[pid])
+            
+            self.all_players[pid].set_pos(
+                x=players_data[pid][PacketKey.X],
+                y=players_data[pid][PacketKey.Y]
             )
+
+    def update_bodies(self):
+        body_data = self.client.get_bodies_info()
+                
+        for bid, body in body_data.items():
+            if bid not in self.all_bodies:
+                self.create_body(body.get(PacketKey.X), body.get(PacketKey.Y), bid)
         
+        for bid, body in self.all_bodies.items():
+            if bid not in body_data:
+                self.delet_bodies.append(self.all_bodies[bid])
+            else:
+                body.center_x, body.center_y = body_data[bid].get(PacketKey.X), body_data[bid].get(PacketKey.Y)
+    
+    def create_body(self, x: float, y: float, id: int):
+        sprite = Body(center_x=x, center_y=y, id=id)
+        self.all_bodies[id] = sprite
+        self.body_sprites.append(sprite)
+    
+    def remove_body(self):
+        for sprite in self.delet_bodies:
+            self.all_bodies.pop(sprite.id)
+            sprite.remove_from_sprite_lists()
+        self.delet_bodies.clear()
+
     def update_weapons(self):
         weapon_data = self.client.get_weapons_info()
         

@@ -610,6 +610,17 @@ class Server:
         body_sprite: arcade.Sprite = body.get(PacketKey.SPRITE)
         engine: arcade.PhysicsEnginePlatformer = body.get(PacketKey.ENGINE)
         
+        if body_sprite.change_x > 0:
+            if (body_sprite.change_x - PLAYER_ACCELERATION_X) <= 0:
+                body_sprite.change_x = 0
+            else:
+                body_sprite.change_x -= PLAYER_ACCELERATION_X
+        elif body_sprite.change_x < 0:
+            if (body_sprite.change_x + PLAYER_ACCELERATION_X) >= 0:
+                body_sprite.change_x = 0
+            else:
+                body_sprite.change_x += PLAYER_ACCELERATION_X
+        
         old_x, old_y = body_sprite.center_x, body_sprite.center_y
         engine.update()
         if old_x == body_sprite.center_x:
@@ -700,6 +711,15 @@ class Server:
                 PacketKey.IS_ALIVE: client.get(PacketKey.IS_ALIVE)
             }
         
+        body_data = dict()
+        for body in self.bodies.values():
+            bid = str(body[PacketKey.ID])
+            body_data[bid] = {
+                PacketKey.X: body.get(PacketKey.X),
+                PacketKey.Y: body.get(PacketKey.Y),
+                PacketKey.OWNER_ID: body.get(PacketKey.OWNER_ID)
+            }
+        
         weapons_data = {}
         for weapon in self.weapons.values():
             wid = str(weapon[PacketKey.ID])
@@ -725,6 +745,7 @@ class Server:
             PacketKey.PLAYERS: players_data,
             PacketKey.WEAPONS: weapons_data,
             PacketKey.BULLETS: bullet_data,
+            PacketKey.BODIES: body_data,
         }
         return packet
 

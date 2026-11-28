@@ -32,6 +32,7 @@ class PacketKey(StrEnum):
     READY = 'ready'
     ACTION = 'action'
     PLAYERS = 'players'
+    BODIES = 'bodies'
     X = 'x'
     Y = 'y'
     SPRITE = 'sprite'

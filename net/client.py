@@ -23,6 +23,7 @@ class Client:
         self.player_id = None
         self.action = PLAYER_DIRECTION.copy()
         self.all_players = dict()
+        self.all_bodies = dict()
         
         self.all_weapons = dict()
         self.all_bullets = dict()
@@ -54,6 +55,7 @@ class Client:
                         raw_players = data.get(PacketKey.PLAYERS, {})
                         raw_weapon = data.get(PacketKey.WEAPONS, {})
                         raw_bullets = data.get(PacketKey.BULLETS, {})
+                        raw_bodies = data.get(PacketKey.BODIES, {})
                         with self.lock:
                             self.match_state = data.get(PacketKey.STATE, self.match_state)
                             
@@ -70,6 +72,9 @@ class Client:
                             }
                             self.all_bullets = {
                                 int(bid): info for bid, info in raw_bullets.items()
+                            }
+                            self.all_bodies = {
+                                int(bid): info for bid, info in raw_bodies.items()
                             }
                 
             except (json.JSONDecodeError, UnicodeDecodeError):
@@ -196,6 +201,10 @@ class Client:
     def get_bullets_info(self):
         with self.lock:
             return self.all_bullets.copy()
+
+    def get_bodies_info(self):
+        with self.lock:
+            return self.all_bodies.copy()
 
     def set_player_action(self, action: dict):
         """ Действия игрока """

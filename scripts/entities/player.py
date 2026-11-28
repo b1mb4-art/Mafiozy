@@ -4,14 +4,15 @@ from config import *
 
 
 class Player(arcade.Sprite):
-    def __init__(self, path_or_texture=None, scale=1, center_x=0, center_y=0, id=-1):
+    def __init__(self, path_or_texture=None, scale=1, center_x=0, center_y=0, id=-1, color=(255, 0, )):
         super().__init__(path_or_texture, scale, center_x, center_y)
         
         self.id = id
+        self.color = color
         
         self.texture = arcade.make_soft_square_texture(
             size=50,
-            color=(0, 0, 255),
+            color=color,
             outer_alpha=255
         )
         
