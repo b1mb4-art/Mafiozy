@@ -3,11 +3,13 @@ import arcade.gui as gui
 
 from net import Client, Server
 from utils import disconnect_lobby
+from .modal_overlay import ModalOverlay
 
 
 class MainMenu(arcade.View):
-    def __init__(self, window = None, background_color = None):
+    def __init__(self, window = None, background_color = None, error_message=""):
         super().__init__(window, background_color)
+        self.error_message = error_message
         
         # Менеджер интерфейса
         self.manager = gui.UIManager()
@@ -18,9 +20,56 @@ class MainMenu(arcade.View):
         self.button_width = 220
         
         self.setup_widgets()
-        
         self.anchor_layout.add(self.box_layout)
         self.manager.add(self.anchor_layout)
+        
+        if self.error_message:
+            self.show_error_modal(self.error_message)
+        
+    def show_error_modal(self, message: str):
+        """Открывает модальное окно поверх меню и блокирует кнопки на фоне."""
+        self.modal_overlay = ModalOverlay()
+
+        # Карточка окна ошибки
+        dialog_box = gui.UIBoxLayout(vertical=True, space_between=16)
+        dialog_box.with_padding(top=24, bottom=24, left=32, right=32)
+        dialog_box.with_background(color=(45, 45, 55, 255))
+        dialog_box.with_border(width=2, color=arcade.color.YELLOW)
+
+        title_label = gui.UILabel(
+            text="УВЕДОМЛЕНИЕ",
+            font_size=20,
+            bold=True,
+            text_color=arcade.color.YELLOW
+        )
+        msg_label = gui.UILabel(
+            text=message,
+            font_size=16,
+            text_color=arcade.color.WHITE,
+            multiline=True,
+            width=340,
+            align="center"
+        )
+        ok_btn = gui.UIFlatButton(text="ОК", width=160)
+        ok_btn.on_click = self.close_error_modal
+
+        dialog_box.add(title_label)
+        dialog_box.add(msg_label)
+        dialog_box.add(ok_btn)
+
+        self.modal_overlay.add(dialog_box)
+        # Добавляем слой последним — он накроет всё меню и заблокирует клики
+        self.manager.add(self.modal_overlay)
+        
+    def close_error_modal(self, event=None):
+        """Закрывает модальное окно и разблокирует кнопки меню."""
+        if self.modal_overlay:
+            self.manager.remove(self.modal_overlay)
+            self.modal_overlay = None
+    
+    def on_key_press(self, symbol, modifiers):
+        if self.modal_overlay and symbol in (arcade.key.ENTER, arcade.key.ESCAPE):
+            self.close_error_modal()
     
     def on_draw(self):
         self.clear()

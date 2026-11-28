@@ -206,6 +206,15 @@ class Server:
         removed = self.clients.pop(addr, None)
         if removed:
             print(f"Клиент ID:{removed[PacketKey.ID]} отключился (IP:{addr})")
+            
+            if removed[PacketKey.HOST]:
+                packet = {
+                    PacketKey.REQUEST: RequestType.HOST_LEFT,
+                    PacketKey.MESSAGE: "Host покинул матч"
+                }
+                for client_addr in list(self.clients.keys()):
+                    send_data(self.server_socket, client_addr, packet)
+                self.close()
     
     def close(self):
         self.kill = True
@@ -253,7 +262,7 @@ class Server:
         )
         sprite.width = PLAYER_WIDTH
         sprite.height = PLAYER_HEIGHT
-        sprite.sync_hit_box_to_texture
+        sprite.sync_hit_box_to_texture()
         
         return sprite
 

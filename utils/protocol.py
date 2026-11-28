@@ -19,15 +19,17 @@ class RequestType(StrEnum):
     MESSAGE = 'message'
     START_GAME = 'start_game'
     READY = 'ready'
+    HOST_LEFT = "host_left"
 
 
 class PacketKey(StrEnum):
     """ Константы для ключей """
     REQUEST = 'request'
-    ID = 'id'
     TICK = 'tick'
     LAST_SEEN = 'last_seen'
     MESSAGE = 'message'
+    
+    ID = 'id'
     HOST = "host"
     READY = 'ready'
     ACTION = 'action'

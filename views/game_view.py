@@ -1,7 +1,7 @@
 import arcade
 
 from net import Client
-from utils import PacketKey, MatchState, ActionKey, WeaponType
+from utils import PacketKey, ActionKey, WeaponType, disconnect_lobby
 from scripts import Player, Level, Pistol, Bullet, Weapon, Body
 
 from config import *
@@ -47,6 +47,12 @@ class GameView(arcade.View):
     
     def on_update(self, delta_time):
         """ Основной цикл игры """
+        if self.client.kill or self.client.disconnect_reason:
+            reason = self.client.disconnect_reason or "Отключено от сервера"
+            disconnect_lobby(self.window)
+            from .main_menu import MainMenu
+            self.window.show_view(MainMenu(error_message=reason))
+            return
         
         if self.current_level_name != self.client.current_level_name:
             self.current_level_name = self.client.current_level_name
@@ -118,19 +124,6 @@ class GameView(arcade.View):
     
     def update_player(self):
         players_data, _ = self.client.get_players_info()
-
-        # for player in list(self.player_sprites):
-        #     if player.id not in players_data:
-        #         player.remove_from_sprite_lists()
-        #         continue
-        #     if not players_data[player.id].get(PacketKey.IS_ALIVE):
-        #         player.remove_from_sprite_lists()
-        #         continue
-
-        #     player.set_pos(
-        #         x=players_data[player.id][PacketKey.X],
-        #         y=players_data[player.id][PacketKey.Y]
-        #     )
 
         for pid, player in players_data.items():
             if not player.get(PacketKey.IS_ALIVE):

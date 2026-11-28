@@ -75,6 +75,12 @@ class LobbyView(arcade.View):
         self.manager.draw()
     
     def on_update(self, delta_time):
+        if self.client.kill or self.client.disconnect_reason:
+            reason = self.client.disconnect_reason or "Отключено от сервера"
+            disconnect_lobby(self.window)
+            from .main_menu import MainMenu
+            self.window.show_view(MainMenu(error_message=reason))
+            return
         # Cписок игроков в лобби и состояние матча
         players, match_state = self.client.get_players_info()
         

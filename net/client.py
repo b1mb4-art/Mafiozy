@@ -16,6 +16,9 @@ class Client:
         self.kill = False
         self.last_tick = -1
         self.lock = threading.Lock()
+        self.disconnect_reason = ""
+        self.last_server_packet_time = time.time()
+        self.server_timeout = 3.0
 
         self.match_state = MatchState.LOBBY
         self.current_level_name = ""
@@ -42,11 +45,18 @@ class Client:
                 # Игнорируем пакет, если прислали не JSON-объект (словарь)
                 if not isinstance(data, dict) or addr != self.server_addr:
                     continue
-
+                
+                self.last_server_packet_time = time.time()
                 req = data.get(PacketKey.REQUEST)  # Тип запроса от клиента
                 
                 if req == RequestType.MESSAGE:
                     print(data.get(PacketKey.MESSAGE))
+                    
+                if req == RequestType.HOST_LEFT:
+                    with self.lock:
+                        self.disconnect_reason = data.get(PacketKey.MESSAGE, "Хост закрыл лобби")
+                    self.disconnect()
+                    break
 
                 if req == RequestType.INFO:
                     tick = data.get(PacketKey.TICK, 0)
@@ -80,6 +90,11 @@ class Client:
             except (json.JSONDecodeError, UnicodeDecodeError):
                 continue
             except socket.timeout:
+                if time.time() - self.last_server_packet_time > self.server_timeout:
+                    with self.lock:
+                        self.disconnect_reason = "Соединение с хостом потеряно"
+                    self.kill = True
+                    break
                 continue 
             except OSError:
                 break
@@ -146,6 +161,7 @@ class Client:
                         ...
                     self.player_id = data.get(PacketKey.ID)
                     self.server_addr = addr
+                    self.last_server_packet_time = time.time()
                     return True
                     
                 
