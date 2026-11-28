@@ -2,9 +2,11 @@ from enum import StrEnum
 
 class MatchState(StrEnum):
     """ Константы состояния матча """
-    LOBBY = 'lobby'
-    PLAYING = 'playing'
-    GAME_OVER = 'game_over'
+    LOBBY = 'lobby'             # Лобби
+    ROUND_START = 'round_start' # Отчет 5 сек и загрузка новой локации
+    PLAYING = 'playing'         # Сам раунд
+    ROUND_OVER = "round_over"   # пауза 3 сек после гибели предпоследнего игрока, чтобы показать, кто выиграл раунд, начислить очки и затем перезагрузить карту для следующего раунда.
+    GAME_OVER = 'game_over'     # Подсчет итогов игры
 
 
 class RequestType(StrEnum):
@@ -35,6 +37,8 @@ class PacketKey(StrEnum):
     SPRITE = 'sprite'
     ENGINE = "engine"
     FACING = "facing"
+    IS_ALIVE = "is_alive"
+    WINS = 'wins'  # Количество побед
     LAST_PICKUP_SEQ = "last_pickup_seq"
     LAST_SHOT = 'last_shot'
 
