@@ -1,4 +1,4 @@
-from utils import ActionKey
+from utils import ActionKey, WeaponType, WeaponKey
 
 """ Основные константы """
 
@@ -33,10 +33,25 @@ PLAYER_DIRECTION = {
 }
 
 # Оружие
-PISTOL_SIZE = (16, 8)
-PISTOL_AMMO = 8
-
-# Пуля
-BULLET_SPEED = 35
+WEAPON_CONFIG = {
+    WeaponType.PISTOL: {
+        WeaponKey.SIZE: (16, 8),
+        WeaponKey.IS_AUTO: False,
+        WeaponKey.AMMO: 8,
+        WeaponKey.COOLDOWN: 0.2,
+        WeaponKey.BULLET_SPEED: 30,
+        WeaponKey.BULLET_LIFETIME: 2,
+        WeaponKey.COLOR: (100, 100, 100)
+    },
+    
+    WeaponType.ASSAULT_RIFLE: {
+        WeaponKey.SIZE: (32, 10),
+        WeaponKey.IS_AUTO: True,
+        WeaponKey.AMMO: 30,
+        WeaponKey.COOLDOWN: 0.1,
+        WeaponKey.BULLET_SPEED: 40,
+        WeaponKey.BULLET_LIFETIME: 1.5,
+        WeaponKey.COLOR: (150, 70, 0)
+    }
+}
 BULLET_SIZE = (10, 4)
-BULLET_LIFETIME = 2

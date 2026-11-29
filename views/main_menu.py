@@ -10,6 +10,7 @@ class MainMenu(arcade.View):
     def __init__(self, window = None, background_color = None, error_message=""):
         super().__init__(window, background_color)
         self.error_message = error_message
+        self.modal_overlay = None
         
         # Менеджер интерфейса
         self.manager = gui.UIManager()

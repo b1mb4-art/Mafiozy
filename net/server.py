@@ -4,7 +4,7 @@ import time
 import threading
 import json
 
-from utils import receive_data, send_data, PacketKey, RequestType, MatchState, WeaponType, ActionKey
+from utils import receive_data, send_data, PacketKey, RequestType, MatchState, WeaponType, ActionKey, WeaponKey
 from config import *
 from scripts import Level
 
@@ -217,9 +217,22 @@ class Server:
                 self.close()
     
     def close(self):
-        self.kill = True
-        self.server_socket.close()
-        print("Сервер закрыт")
+        if not self.kill:
+            self.kill = True
+            # Оповещаем всех подключенных игроков перед закрытием сокета
+            packet = {
+                PacketKey.REQUEST: RequestType.HOST_LEFT,
+                PacketKey.MESSAGE: "Хост закрыл лобби"
+            }
+            with self.lock:
+                for client_addr in list(self.clients.keys()):
+                    send_data(self.server_socket, client_addr, packet)
+
+            try:
+                self.server_socket.close()
+            except OSError:
+                pass
+            print("Сервер закрыт")
       
     def player_ready(self, addr: tuple[str, int],  ready: bool):
         if self.state == MatchState.LOBBY:
@@ -274,7 +287,7 @@ class Server:
         )
         return engine
         
-    def create_new_weapon(self, stand_sprite: arcade.Sprite=None, center_x=0, center_y=0, weapon_type: WeaponType=None):
+    def create_weapon(self, stand_sprite: arcade.Sprite=None, center_x=0, center_y=0, weapon_type: WeaponType=None):
         """ Создает оружие на стенде или по координатам """
         if weapon_type is None:
             return
@@ -283,7 +296,7 @@ class Server:
         else:
             x, y = center_x, center_y
 
-        is_auto, width, height, ammo = self.setup_weapon_param(weapon_type)
+        w_config = WEAPON_CONFIG[weapon_type]
 
         self.next_weapon_id += 1
         sprite = arcade.Sprite(center_x=x, center_y=y)
@@ -292,24 +305,23 @@ class Server:
             color=(0, 0, 255),
             outer_alpha=255
         )
-        sprite.width = width
-        sprite.height = height
+        sprite.width, sprite.height = w_config[WeaponKey.SIZE]
         sprite.sync_hit_box_to_texture()
         
         engine = arcade.PhysicsEnginePlatformer(
             sprite,
             walls=self.collide_sprites,
-            gravity_constant=PLAYER_ACCELERATION_Y
+            gravity_constant=GRAVITY
         )
 
         weapon = {
             PacketKey.ID: self.next_weapon_id,
             PacketKey.X: x,
             PacketKey.Y: y,
-            PacketKey.IS_AUTO: is_auto,
+            PacketKey.IS_AUTO: w_config[WeaponKey.IS_AUTO],
             PacketKey.WEAPON_TYPE: weapon_type,
             PacketKey.OWNER_ID: None,
-            PacketKey.AMMO: ammo,
+            PacketKey.AMMO: w_config[WeaponKey.AMMO],
             PacketKey.SPRITE: sprite,
             PacketKey.ENGINE: engine,
             PacketKey.COOLDOWN: 0,
@@ -317,17 +329,6 @@ class Server:
         }
         
         self.weapons[self.next_weapon_id] = weapon
-    
-    def setup_weapon_param(self, weapon_type=None) -> tuple[bool, int, int]:
-        if weapon_type is None:
-            return
-
-        if weapon_type == WeaponType.PISTOL:
-            is_auto = False
-            width, height = PISTOL_SIZE
-            ammo = PISTOL_AMMO
-        
-        return (is_auto, width, height, ammo)
 
     def on_update(self, delta_time):
         """ Цикл игры """
@@ -347,6 +348,7 @@ class Server:
                 self.update_player(player)
                 self.handle_pickup_weapon(player)
                 self.handle_shoot(player)
+
         if counter_alive <= 1:
             self.state = MatchState.ROUND_OVER
         
@@ -422,7 +424,7 @@ class Server:
         else:
             bullet[PacketKey.BULLET_LIFE_TIME] -= self.tickrate_duration
         
-        bullet_sprite.change_x = BULLET_SPEED * bullet.get(PacketKey.FACING, -1)
+        bullet_sprite.change_x = bullet.get(PacketKey.SPEED) * bullet.get(PacketKey.FACING, -1)
         old_x = bullet_sprite.center_x
         bullet[PacketKey.ENGINE].update()
         if old_x == bullet_sprite.center_x:
@@ -448,7 +450,7 @@ class Server:
         bullet[PacketKey.X] = bullet_sprite.center_x
         bullet[PacketKey.Y] = bullet_sprite.center_y
 
-    def create_bullet(self, x: float, y: float, direction: int, player_id: int):
+    def create_bullet(self, x: float, y: float, direction: int, player_id: int, speed: int, lifetime):
         sprite = arcade.Sprite(center_x=x, center_y=y)
         sprite.texture = arcade.make_soft_square_texture(
             size=10,
@@ -472,7 +474,8 @@ class Server:
             PacketKey.SPRITE: sprite,
             PacketKey.FACING: direction,
             PacketKey.ENGINE: engine,
-            PacketKey.BULLET_LIFE_TIME: BULLET_LIFETIME
+            PacketKey.SPEED: speed,
+            PacketKey.BULLET_LIFE_TIME: lifetime
         }
         self.bullets[bullet[PacketKey.ID]] = bullet
         self.next_bullet_id += 1
@@ -558,24 +561,29 @@ class Server:
         
         current_weapon_id = player.get(PacketKey.WEAPON_ID)
         
+        # Скинуть
         if current_weapon_id is not None and current_weapon_id in self.weapons:
             weapon = self.weapons[current_weapon_id]
             weapon[PacketKey.OWNER_ID] = None
             weapon[PacketKey.SPRITE].change_x = (10 + 5 * abs(player[PacketKey.SPRITE].change_x)) * player[PacketKey.FACING]
             weapon[PacketKey.SPRITE].change_y = 6
+            weapon[PacketKey.COOLDOWN] = 0
             player[PacketKey.WEAPON_ID] = None
             return
 
+        # Поднять
         for weapon_id, weapon in self.weapons.items():
             if weapon[PacketKey.OWNER_ID] is None:
                 if arcade.check_for_collision(weapon.get(PacketKey.SPRITE), player.get(PacketKey.SPRITE)):
                     player[PacketKey.WEAPON_ID] = weapon_id
                     weapon[PacketKey.OWNER_ID] = player.get(PacketKey.ID)
+                    weapon[PacketKey.COOLDOWN] = 0.2
                     break
 
     def handle_shoot(self, player: dict):
         """ Стрельба """
         if player.get(PacketKey.WEAPON_ID) is None:
+            player[PacketKey.LAST_SHOT] = player.get(PacketKey.ACTION, {}).get(ActionKey.SHOT, 0)
             return
         
         action: dict = player.get(PacketKey.ACTION, {})
@@ -596,12 +604,14 @@ class Server:
         
         if weapon[PacketKey.COOLDOWN] == 0:
             self.create_bullet(
-                weapon[PacketKey.SPRITE].center_x,
-                weapon[PacketKey.SPRITE].center_y,
-                player.get(PacketKey.FACING),
-                player[PacketKey.ID]
+                x=weapon[PacketKey.SPRITE].center_x,
+                y=weapon[PacketKey.SPRITE].center_y,
+                direction=player.get(PacketKey.FACING),
+                player_id=player.get(PacketKey.ID),
+                speed=WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]][WeaponKey.BULLET_SPEED],
+                lifetime=WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]][WeaponKey.BULLET_LIFETIME]
             )
-            weapon[PacketKey.COOLDOWN] = 0.1
+            weapon[PacketKey.COOLDOWN] = WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]][WeaponKey.COOLDOWN]
             weapon[PacketKey.AMMO] -= 1
 
     def on_jump(self, player: dict):
@@ -680,7 +690,7 @@ class Server:
             engine: arcade.PhysicsEnginePlatformer = client.get(PacketKey.ENGINE)
             spawn: arcade.Sprite = self.spawn_sprites[c]
             
-            self.create_new_weapon(center_x=spawn.center_x, center_y=spawn.center_y, weapon_type=WeaponType.PISTOL)
+            self.create_weapon(center_x=spawn.center_x, center_y=spawn.center_y, weapon_type=WeaponType.ASSAULT_RIFLE)
 
             sprite.center_x = spawn.center_x
             sprite.center_y = spawn.center_y

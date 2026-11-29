@@ -96,6 +96,12 @@ class Client:
                     self.kill = True
                     break
                 continue 
+            except ConnectionResetError:
+                with self.lock:
+                    if not self.disconnect_reason:
+                        self.disconnect_reason = "Хост закрыл лобби"
+                self.kill = True
+                break
             except OSError:
                 break
     

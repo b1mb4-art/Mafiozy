@@ -2,7 +2,7 @@ import arcade
 
 from net import Client
 from utils import PacketKey, ActionKey, WeaponType, disconnect_lobby
-from scripts import Player, Level, Pistol, Bullet, Weapon, Body
+from scripts import Player, Level, Bullet, Weapon, Body
 
 from config import *
 
@@ -179,8 +179,7 @@ class GameView(arcade.View):
         if not weapon_type:
             return
         
-        if weapon_type == WeaponType.PISTOL:
-            sprite = Pistol(id, center_x=x, center_y=y)
+        sprite = Weapon(id, weapon_type, center_x=x, center_y=y)
         self.all_weapons[id] = sprite
         self.weapon_sprites.append(sprite)
     

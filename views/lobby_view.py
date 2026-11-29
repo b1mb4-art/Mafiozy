@@ -76,7 +76,7 @@ class LobbyView(arcade.View):
     
     def on_update(self, delta_time):
         if self.client.kill or self.client.disconnect_reason:
-            reason = self.client.disconnect_reason or "Отключено от сервера"
+            reason = "Отключено от сервера"
             disconnect_lobby(self.window)
             from .main_menu import MainMenu
             self.window.show_view(MainMenu(error_message=reason))

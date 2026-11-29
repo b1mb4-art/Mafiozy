@@ -54,6 +54,7 @@ class PacketKey(StrEnum):
     IS_AUTO = 'is_auto'
     BULLETS = 'bullets'
     BULLET_LIFE_TIME = 'bullet_life_time'
+    SPEED = "speed"
     AMMO = 'ammo'
     OWNER_ID = 'owner_id'
     COOLDOWN = 'cooldown'
@@ -67,8 +68,17 @@ class SpriteType(StrEnum):
 class WeaponType(StrEnum):
     PISTOL = "pistol"
     SHOTGUN = 'shotgun'
+    ASSAULT_RIFLE = "assault_rifle"
     RIFLE = "rifle"
 
+class WeaponKey(StrEnum):
+    SIZE = 'size'
+    IS_AUTO = "is_auto"
+    AMMO = "ammo"
+    COOLDOWN = "cooldown"
+    BULLET_SPEED = "bullet_speed"
+    BULLET_LIFETIME = "bullet_lifetime"
+    COLOR = 'color'
 
 class ActionKey(StrEnum):
     LEFT = "left"
