@@ -19,6 +19,8 @@ class Server:
         self.level = Level(is_server=True)
         self.collide_sprites = arcade.SpriteList(use_spatial_hash=True, lazy=True)
         self.spawn_sprites = arcade.SpriteList(use_spatial_hash=True, lazy=True)
+        
+        self.weapon_stands = {}
         self.weapon_stand_sprites = arcade.SpriteList(use_spatial_hash=True, lazy=True)
         
         # Тикрейт
@@ -286,19 +288,98 @@ class Server:
             gravity_constant=PLAYER_ACCELERATION_Y
         )
         return engine
+
+    def on_update(self, delta_time):
+        """ Цикл игры """
+        if self.state != MatchState.PLAYING and self.state != MatchState.ROUND_OVER:
+            return
+        if self.state == MatchState.ROUND_OVER:
+            self.round_timer += self.tickrate_duration
+        if self.state != MatchState.ROUND_OVER:
+            self.round_timer = 0
         
-    def create_weapon(self, stand_sprite: arcade.Sprite=None, center_x=0, center_y=0, weapon_type: WeaponType=None):
+        counter_alive = 0  # Счетчик живых игроков
+        alive_client_addr = None
+        for client_addr, player in self.clients.items():
+            if player.get(PacketKey.IS_ALIVE):
+                counter_alive += 1
+                alive_client_addr = client_addr
+                
+                self.update_player(player)
+                self.handle_pickup_weapon(player)
+                self.handle_shoot(player)
+
+        if counter_alive <= 0:
+            self.state = MatchState.ROUND_OVER
+        
+        for stand in self.weapon_stands.values():
+            self.update_stand(stand)
+        
+        for weapon in self.weapons.values():
+            self.update_weapon(weapon)
+        
+        for bullet in self.bullets.values():
+            self.update_bullet(bullet)
+        
+        for body in self.bodies.values():
+            self.update_body(body)
+        
+        self.remove_objects()
+        
+        if self.state == MatchState.ROUND_OVER:
+            # Добавляем очко, если игрок живой
+            if self.round_timer > 1.5 and alive_client_addr is not None and not self.is_get_prize:
+                self.clients[alive_client_addr][PacketKey.WINS] += 1
+                self.is_get_prize = True
+            # Новый раунд
+            if self.round_timer >  ROUND_OVER_DURATION:
+                self.new_round()
+                self.round_timer = 0
+    
+    def load_weapon_stands(self):
+        """ Создание стенда с оружием """
+        for sprite in list(self.weapon_stand_sprites):
+            if sprite.id in self.weapon_stands:
+                continue
+            
+            self.weapon_stands[sprite.id] = {
+                PacketKey.ID: sprite.id,
+                PacketKey.X: sprite.center_x,
+                PacketKey.Y: sprite.center_y,
+                PacketKey.WEAPON_ID: None,
+                PacketKey.COOLDOWN: 0,
+                PacketKey.SPRITE: sprite
+            }
+            self.create_weapon(stand=self.weapon_stands[sprite.id], weapon_type=WeaponType.PISTOL)
+    
+    def update_stand(self, stand: dict):
+        """ Создает оружие спустя отрезок времени """
+        if stand[PacketKey.WEAPON_ID] is not None and self.weapons[stand[PacketKey.WEAPON_ID]][PacketKey.STAND_ID] is None:
+            stand[PacketKey.WEAPON_ID] = None
+            stand[PacketKey.COOLDOWN] = STAND_COOLDOWN
+        elif stand[PacketKey.WEAPON_ID] is None:
+            if stand[PacketKey.COOLDOWN] > 0:
+                stand[PacketKey.COOLDOWN] -= self.tickrate_duration
+            else:
+                stand[PacketKey.COOLDOWN] = 0
+                self.create_weapon(stand=stand, weapon_type=WeaponType.ASSAULT_RIFLE)
+   
+    def create_weapon(self, stand: dict=None, center_x=0, center_y=0, weapon_type: WeaponType=None):
         """ Создает оружие на стенде или по координатам """
         if weapon_type is None:
             return
-        if stand_sprite:
-            x, y = stand_sprite.center_x, stand_sprite.center_y
+
+        self.next_weapon_id += 1
+        if stand:
+            x, y = stand.get(PacketKey.X), stand.get(PacketKey.Y)
+            stand_id = stand.get(PacketKey.ID)
+            stand[PacketKey.WEAPON_ID] = self.next_weapon_id
         else:
             x, y = center_x, center_y
+            stand_id = None
 
         w_config = WEAPON_CONFIG[weapon_type]
 
-        self.next_weapon_id += 1
         sprite = arcade.Sprite(center_x=x, center_y=y)
         sprite.texture = arcade.make_soft_square_texture(
             size=50,
@@ -325,53 +406,11 @@ class Server:
             PacketKey.SPRITE: sprite,
             PacketKey.ENGINE: engine,
             PacketKey.COOLDOWN: 0,
-            PacketKey.FACING: 1
+            PacketKey.FACING: 1,
+            PacketKey.STAND_ID: stand_id
         }
         
         self.weapons[self.next_weapon_id] = weapon
-
-    def on_update(self, delta_time):
-        """ Цикл игры """
-        if self.state != MatchState.PLAYING and self.state != MatchState.ROUND_OVER:
-            return
-        if self.state == MatchState.ROUND_OVER:
-            self.round_timer += self.tickrate_duration
-        if self.state != MatchState.ROUND_OVER:
-            self.round_timer = 0
-        
-        counter_alive = 0  # Счетчик живых игроков
-        alive_client_addr = None
-        for client_addr, player in self.clients.items():
-            if player.get(PacketKey.IS_ALIVE):
-                counter_alive += 1
-                
-                self.update_player(player)
-                self.handle_pickup_weapon(player)
-                self.handle_shoot(player)
-
-        if counter_alive <= 1:
-            self.state = MatchState.ROUND_OVER
-        
-        for weapon in self.weapons.values():
-            self.update_weapon(weapon)
-        
-        for bullet in self.bullets.values():
-            self.update_bullet(bullet)
-        
-        for body in self.bodies.values():
-            self.update_body(body)
-        
-        self.remove_objects()
-        
-        if self.state == MatchState.ROUND_OVER:
-            # Добавляем очко, если игрок живой
-            if self.round_timer > 1.5 and alive_client_addr is not None and not self.is_get_prize:
-                self.clients[alive_client_addr][PacketKey.WINS] += 1
-                self.is_get_prize = True
-            # Новый раунд
-            if self.round_timer >  ROUND_OVER_DURATION:
-                self.new_round()
-                self.round_timer = 0
 
     def update_weapon(self, weapon: dict):
         """ Обновление положение оружия """
@@ -389,6 +428,8 @@ class Server:
                     break
             if c == 0:
                 weapon[PacketKey.OWNER_ID] = None
+        elif weapon[PacketKey.STAND_ID] is not None:
+            return
         else:
             # Оружие лежит или летит по земле — работает физика и трение
                 weapon_sprite.change_x *= 0.85
@@ -431,6 +472,10 @@ class Server:
             if bullet[PacketKey.ID] not in self.delet_bullets:
                 self.delet_bullets.append(bullet[PacketKey.ID])
         
+        if arcade.check_for_collision_with_list(bullet_sprite, self.collide_sprites):
+            self.delet_bullets.append(bullet[PacketKey.ID])
+            return
+        
         for client in self.clients.values():
             if not client.get(PacketKey.IS_ALIVE):
                 continue
@@ -462,7 +507,7 @@ class Server:
         
         engine = arcade.PhysicsEnginePlatformer(
             sprite,
-            walls=self.collide_sprites,
+            walls=None,
             gravity_constant=0
         )
         
@@ -578,6 +623,7 @@ class Server:
                     player[PacketKey.WEAPON_ID] = weapon_id
                     weapon[PacketKey.OWNER_ID] = player.get(PacketKey.ID)
                     weapon[PacketKey.COOLDOWN] = 0.2
+                    weapon[PacketKey.STAND_ID] = None
                     break
 
     def handle_shoot(self, player: dict):
@@ -705,6 +751,7 @@ class Server:
         self.collide_sprites = self.level.get_collide_sprites()
         self.spawn_sprites = self.level.get_spawn_sprites()
         self.weapon_stand_sprites = self.level.get_weapon_stand_sprites()
+        self.load_weapon_stands()
         self.players_on_spawns()
     
     def new_round(self):
@@ -783,6 +830,8 @@ class Server:
             player[PacketKey.WEAPON_ID] = None
         self.bodies.clear()
         self.bullets.clear()
+        self.collide_sprites.clear()
+        self.weapon_stand_sprites.clear()
 
 if __name__ == "__main__":
     server = Server()

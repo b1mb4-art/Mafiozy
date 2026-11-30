@@ -47,6 +47,7 @@ class PacketKey(StrEnum):
 
     STATE = 'state'
     LEVEL_NAME = "level_name"
+    STAND_ID = "stand_id"
 
     WEAPONS = 'weapons'
     WEAPON_ID = 'weapon_id'

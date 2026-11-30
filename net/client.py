@@ -55,6 +55,7 @@ class Client:
                 if req == RequestType.HOST_LEFT:
                     with self.lock:
                         self.disconnect_reason = data.get(PacketKey.MESSAGE, "Хост закрыл лобби")
+                    self.kill = True
                     self.disconnect()
                     break
 

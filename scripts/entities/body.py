@@ -8,7 +8,7 @@ class Body(arcade.Sprite):
         
         self.id = id
         
-        self.texture = self.texture = arcade.make_soft_square_texture(
+        self.texture = arcade.make_soft_square_texture(
             size=50,
             color=color,
             outer_alpha=255

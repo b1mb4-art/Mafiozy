@@ -16,6 +16,7 @@ class Level:
             SpriteType.WEAPON_STAND: arcade.SpriteList(use_spatial_hash=True, lazy=True),
             SpriteType.SPAWN: arcade.SpriteList(use_spatial_hash=True, lazy=True)
         }
+        self.next_stand_id = 0
     
     def setup_level(self):
         """ Прогружает карту """
@@ -81,6 +82,8 @@ class Level:
     def add_weapon_stand(self, c_x: float, c_y: float):
         if self.is_server:
             sprite = arcade.Sprite(center_x=c_x, center_y=c_y)
+            sprite.id = self.next_stand_id
+            self.next_stand_id += 1
         else:
             sprite = WeaponStand(center_x=c_x, center_y=c_y)
             self.drawing_sprites.append(sprite)
