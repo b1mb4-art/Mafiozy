@@ -1,7 +1,8 @@
 import arcade
+import math
 
 from net import Client
-from utils import PacketKey, ActionKey, WeaponType, disconnect_lobby
+from utils import PacketKey, ActionKey, WeaponType, disconnect_lobby, MatchState
 from scripts import Player, Level, Bullet, Weapon, Body
 
 from config import *
@@ -10,6 +11,16 @@ class GameView(arcade.View):
     def __init__(self, window = None, background_color = None):
         super().__init__(window, background_color)
         self.background_color = (55, 55, 55)
+        self.countdown_text = arcade.Text(
+            text="",
+            x=SCREEN_WIDTH // 2,
+            y=SCREEN_HEIGHT // 2 + 60,
+            color=arcade.color.YELLOW,
+            font_size=72,
+            bold=True,
+            anchor_x="center",
+            anchor_y="center"
+        )
 
         self.client: Client = self.window.client
         self.id = self.client.player_id
@@ -44,6 +55,12 @@ class GameView(arcade.View):
         self.player_sprites.draw()
         self.weapon_sprites.draw()
         self.bullet_sprites.draw()
+        
+        _, match_state, timer = self.client.get_players_info()
+        if match_state == MatchState.ROUND_START:
+            seconds_left = max(1, math.ceil(timer))
+            self.countdown_text.text = str(seconds_left)
+            self.countdown_text.draw()
     
     def on_update(self, delta_time):
         """ Основной цикл игры """
@@ -125,7 +142,7 @@ class GameView(arcade.View):
             self.all_players[pid] = player
     
     def update_player(self):
-        players_data, _ = self.client.get_players_info()
+        players_data, _, _ = self.client.get_players_info()
 
         for pid, player in players_data.items():
             if not player.get(PacketKey.IS_ALIVE):

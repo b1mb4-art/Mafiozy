@@ -181,6 +181,7 @@ class Server:
                 PacketKey.WEAPON_ID: None,
                 PacketKey.LAST_PICKUP_SEQ: 0,
                 PacketKey.LAST_SHOT: 0,
+                PacketKey.WINS: 0,
                 PacketKey.LAST_SEEN: time.time()  # Последний раз видели
             }
             # Ответ клиенту
@@ -252,9 +253,8 @@ class Server:
                     num_ready += 1
             
             if num_ready == num_clients:
-                self.state = MatchState.PLAYING
-                
-                self.load_level()
+                self.state = MatchState.ROUND_START
+                self.new_round()
 
                 print("Матч запущен")
             else:
@@ -291,7 +291,15 @@ class Server:
 
     def on_update(self, delta_time):
         """ Цикл игры """
-        if self.state != MatchState.PLAYING and self.state != MatchState.ROUND_OVER:
+        if self.state not in (MatchState.PLAYING, MatchState.ROUND_OVER, MatchState.ROUND_START):
+            return
+        if self.state == MatchState.ROUND_START:
+            self.round_timer += self.tickrate_duration
+            if self.round_timer >= ROUND_START_DURATION:
+                self.round_timer = 0
+                self.state = MatchState.PLAYING
+                print("Раунд начался")
+                
             return
         if self.state == MatchState.ROUND_OVER:
             self.round_timer += self.tickrate_duration
@@ -309,7 +317,7 @@ class Server:
                 self.handle_pickup_weapon(player)
                 self.handle_shoot(player)
 
-        if counter_alive <= 0:
+        if counter_alive <= 1 and self.state == MatchState.PLAYING:
             self.state = MatchState.ROUND_OVER
         
         for stand in self.weapon_stands.values():
@@ -332,7 +340,7 @@ class Server:
                 self.clients[alive_client_addr][PacketKey.WINS] += 1
                 self.is_get_prize = True
             # Новый раунд
-            if self.round_timer >  ROUND_OVER_DURATION:
+            if self.round_timer > ROUND_OVER_DURATION:
                 self.new_round()
                 self.round_timer = 0
     
@@ -354,9 +362,10 @@ class Server:
     
     def update_stand(self, stand: dict):
         """ Создает оружие спустя отрезок времени """
-        if stand[PacketKey.WEAPON_ID] is not None and self.weapons[stand[PacketKey.WEAPON_ID]][PacketKey.STAND_ID] is None:
-            stand[PacketKey.WEAPON_ID] = None
-            stand[PacketKey.COOLDOWN] = STAND_COOLDOWN
+        if stand[PacketKey.WEAPON_ID] is not None:
+            if self.weapons[stand[PacketKey.WEAPON_ID]][PacketKey.STAND_ID] is None:
+                stand[PacketKey.WEAPON_ID] = None
+                stand[PacketKey.COOLDOWN] = STAND_COOLDOWN
         elif stand[PacketKey.WEAPON_ID] is None:
             if stand[PacketKey.COOLDOWN] > 0:
                 stand[PacketKey.COOLDOWN] -= self.tickrate_duration
@@ -736,10 +745,11 @@ class Server:
             engine: arcade.PhysicsEnginePlatformer = client.get(PacketKey.ENGINE)
             spawn: arcade.Sprite = self.spawn_sprites[c]
             
-            self.create_weapon(center_x=spawn.center_x, center_y=spawn.center_y, weapon_type=WeaponType.ASSAULT_RIFLE)
-
             sprite.center_x = spawn.center_x
             sprite.center_y = spawn.center_y
+            
+            client[PacketKey.X] = sprite.center_x
+            client[PacketKey.Y] = sprite.center_y
 
             engine.walls = self.collide_sprites
             c += 1     
@@ -757,12 +767,16 @@ class Server:
     def new_round(self):
         """ Загружает новый раунд """
         self.clear_objects()
-        self.state = MatchState.PLAYING
+        self.state = MatchState.ROUND_START
+        self.round_timer = 0
         self.is_get_prize = False
         self.load_level()
         
         for player in self.clients.values():
             player[PacketKey.IS_ALIVE] = True
+            sprite: arcade.Sprite = player[PacketKey.SPRITE]
+            sprite.change_x = 0
+            sprite.change_y = 0
     
     def prepare_packet(self) -> dict:
         players_data = {}
@@ -807,6 +821,7 @@ class Server:
             PacketKey.REQUEST: RequestType.INFO,
             PacketKey.TICK: self.current_tick,
             PacketKey.STATE: self.state,
+            PacketKey.TIMER: round(max(0.0, ROUND_START_DURATION - self.round_timer), 1),
             PacketKey.LEVEL_NAME: self.current_level_name,
             PacketKey.PLAYERS: players_data,
             PacketKey.WEAPONS: weapons_data,
@@ -830,6 +845,7 @@ class Server:
             player[PacketKey.WEAPON_ID] = None
         self.bodies.clear()
         self.bullets.clear()
+        self.weapon_stands.clear()
         self.collide_sprites.clear()
         self.weapon_stand_sprites.clear()
 

@@ -28,6 +28,7 @@ class PacketKey(StrEnum):
     TICK = 'tick'
     LAST_SEEN = 'last_seen'
     MESSAGE = 'message'
+    TIMER = "timer"
     
     ID = 'id'
     HOST = "host"

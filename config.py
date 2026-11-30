@@ -5,11 +5,11 @@ from utils import ActionKey, WeaponType, WeaponKey
 # Игра
 ROUND_OVER_DURATION = 2
 GRAVITY = 1.5
+ROUND_START_DURATION = 3.0
 
 # Экран
 SCREEN_WIDTH = 1280
 SCREEN_HEIGHT = 720
-
 
 # Уровень
 TILE_SIZE = 32

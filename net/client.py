@@ -22,6 +22,7 @@ class Client:
 
         self.match_state = MatchState.LOBBY
         self.current_level_name = ""
+        self.state_timer = 0.0
 
         self.player_id = None
         self.action = PLAYER_DIRECTION.copy()
@@ -69,6 +70,7 @@ class Client:
                         raw_bodies = data.get(PacketKey.BODIES, {})
                         with self.lock:
                             self.match_state = data.get(PacketKey.STATE, self.match_state)
+                            self.state_timer = data.get(PacketKey.TIMER, 0.0)
                             
                             if data.get(PacketKey.LEVEL_NAME) != self.current_level_name:
                                 self.current_level_name = data.get(PacketKey.LEVEL_NAME)
@@ -77,7 +79,6 @@ class Client:
                             self.all_players = {
                                 int(pid): info for pid, info in raw_players.items()
                             }
-                            
                             self.all_weapons = {
                                 int(wid): info for wid, info in raw_weapon.items()
                             }
@@ -212,10 +213,10 @@ class Client:
         }
         send_data(self.server_socket, self.server_addr, packet)
 
-    def get_players_info(self) -> tuple[dict[int, dict], str]:
+    def get_players_info(self) -> tuple[dict[int, dict], str, float]:
         """Возвращает (словарь_игроков, текущее_состояние_матча)."""
         with self.lock:
-            return self.all_players.copy(), self.match_state
+            return self.all_players.copy(), self.match_state, self.state_timer
     
     def get_weapons_info(self):
         with self.lock:

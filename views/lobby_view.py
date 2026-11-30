@@ -82,7 +82,7 @@ class LobbyView(arcade.View):
             self.window.show_view(MainMenu(error_message=reason))
             return
         # Cписок игроков в лобби и состояние матча
-        players, match_state = self.client.get_players_info()
+        players, match_state, _ = self.client.get_players_info()
         
         # Инфа о игроках
         if players:
@@ -104,7 +104,7 @@ class LobbyView(arcade.View):
             self.players_list_label.text = new_text
             
         # Запуск игры
-        if match_state == MatchState.PLAYING:
+        if match_state == MatchState.ROUND_START:
             self.window.show_view(GameView())
 
     def on_start_match(self, event):
