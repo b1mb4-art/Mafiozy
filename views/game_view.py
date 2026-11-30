@@ -58,8 +58,6 @@ class GameView(arcade.View):
             self.current_level_name = self.client.current_level_name
             self.load_level()
         
-        self.player_sprites.update()
-        
         self.update_player()
         self.update_weapons()
         self.update_bullets()
@@ -68,6 +66,10 @@ class GameView(arcade.View):
         self.remove_bullet()
         self.remove_weapon()
         self.remove_body()
+        
+        self.player_sprites.update()
+        self.body_sprites.update()
+        self.weapon_sprites.update()
         
         self.client.set_player_action(self.action)
         
@@ -130,12 +132,14 @@ class GameView(arcade.View):
                 if self.all_players[pid] in self.player_sprites:
                     self.all_players[pid].remove_from_sprite_lists()
                 continue
-            if self.all_players[pid] not in self.player_sprites:
+            just_respawned = self.all_players[pid] not in self.player_sprites
+            if just_respawned:
                 self.player_sprites.append(self.all_players[pid])
             
             self.all_players[pid].set_pos(
                 x=players_data[pid][PacketKey.X],
-                y=players_data[pid][PacketKey.Y]
+                y=players_data[pid][PacketKey.Y],
+                snap=just_respawned
             )
 
     def update_bodies(self):
@@ -149,7 +153,7 @@ class GameView(arcade.View):
             if bid not in body_data:
                 self.delet_bodies.append(self.all_bodies[bid])
             else:
-                body.center_x, body.center_y = body_data[bid].get(PacketKey.X), body_data[bid].get(PacketKey.Y)
+                body.set_target(body_data[bid].get(PacketKey.X), body_data[bid].get(PacketKey.Y))
     
     def create_body(self, x: float, y: float, id: int):
         sprite = Body(center_x=x, center_y=y, id=id)
@@ -173,7 +177,7 @@ class GameView(arcade.View):
             if wid not in weapon_data:
                 self.delet_weapons.append(self.all_weapons[wid])
             else:
-                weapon.center_x, weapon.center_y = weapon_data[wid].get(PacketKey.X), weapon_data[wid].get(PacketKey.Y)
+                weapon.set_target(weapon_data[wid].get(PacketKey.X), weapon_data[wid].get(PacketKey.Y))
 
     def create_weapon(self, x: float, y: float, id: int, weapon_type: WeaponType=None):
         if not weapon_type:
