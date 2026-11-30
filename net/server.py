@@ -300,7 +300,6 @@ class Server:
                 self.round_timer = 0
                 self.state = MatchState.PLAYING
                 print("Раунд начался")
-                
             return
         if self.state == MatchState.ROUND_OVER:
             self.round_timer += self.tickrate_duration
@@ -557,6 +556,9 @@ class Server:
         # Новый координаты
         player[PacketKey.X] = player_sprite.center_x
         player[PacketKey.Y] = player_sprite.center_y
+        
+        if player_sprite.center_y <= -300:
+            self.kill_player(player)
         
     def move_player(self, player: dict):
         action = player.get(PacketKey.ACTION)

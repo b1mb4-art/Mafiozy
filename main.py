@@ -6,7 +6,7 @@ from config import *
 
 
 class Game(arcade.Window):
-    def __init__(self, width = SCREEN_WIDTH, height = SCREEN_HEIGHT, title = "Mafiozy", fullscreen = False):
+    def __init__(self, width = SCREEN_WIDTH, height = SCREEN_HEIGHT, title = f"Mafiozy v{VERSION}", fullscreen = False):
         super().__init__(width, height, title, fullscreen, center_window=True)
         arcade.enable_timings()
         
