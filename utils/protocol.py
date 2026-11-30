@@ -20,6 +20,7 @@ class RequestType(StrEnum):
     START_GAME = 'start_game'
     READY = 'ready'
     HOST_LEFT = "host_left"
+    RETURN_LOBBY = "return_lobby"
 
 
 class PacketKey(StrEnum):

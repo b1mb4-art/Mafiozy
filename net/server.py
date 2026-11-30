@@ -83,6 +83,9 @@ class Server:
                     if req == RequestType.MESSAGE:
                         ...
                     
+                    if req == RequestType.RETURN_LOBBY:
+                        self.return_lobby(addr)
+                    
                     if req == RequestType.READY:
                         self.player_ready(addr, data.get(PacketKey.READY))
                     
@@ -149,6 +152,15 @@ class Server:
         self.thread_send = threading.Thread(target=self.send_loop, daemon=True)
         self.thread_send.start()
         print(f"UDP сервер запущен на {self.host}:{self.port} ({self.tickrate} TPS)")
+
+    def return_lobby(self, addr: tuple[str, int]):
+        if self.state == MatchState.GAME_OVER and self.clients[addr].get(PacketKey.HOST):
+            for client in self.clients.values():
+                client[PacketKey.WINS] = 0
+                client[PacketKey.IS_ALIVE] = True
+                client[PacketKey.READY] = False
+            self.state = MatchState.LOBBY
+            print("Хост вернул, всех в лобби")
 
     def add_client(self, addr: tuple[str, int], is_host: bool=False):
         """ Добавляет нового клиента в список """
@@ -318,6 +330,7 @@ class Server:
                 self.handle_shoot(player)
 
         if counter_alive <= 0 and self.state == MatchState.PLAYING:
+            print("Раунд закончился")
             self.state = MatchState.ROUND_OVER
         
         for stand in self.weapon_stands.values():
@@ -339,10 +352,18 @@ class Server:
             if self.round_timer > 1.5 and alive_client_addr is not None and not self.is_get_prize:
                 self.clients[alive_client_addr][PacketKey.WINS] += 1
                 self.is_get_prize = True
-            # Новый раунд
             if self.round_timer > ROUND_OVER_DURATION:
-                self.new_round()
-                self.round_timer = 0
+                has_winner = False
+                for client in self.clients.values():
+                    if client.get(PacketKey.WINS) >= WINS_TO_WIN:
+                        print("Игра закончилась")
+                        has_winner = True
+                        self.clear_objects()
+                        break                
+                if has_winner:
+                    self.state = MatchState.GAME_OVER
+                else:
+                    self.new_round()
     
     def load_weapon_stands(self):
         """ Создание стенда с оружием """
@@ -784,6 +805,7 @@ class Server:
     
     def new_round(self):
         """ Загружает новый раунд """
+        print("Новый раунд")
         self.clear_objects()
         self.state = MatchState.ROUND_START
         self.round_timer = 0
@@ -806,7 +828,8 @@ class Server:
                 PacketKey.X: client.get(PacketKey.X),
                 PacketKey.Y: client.get(PacketKey.Y),
                 PacketKey.FACING: client.get(PacketKey.FACING),
-                PacketKey.IS_ALIVE: client.get(PacketKey.IS_ALIVE)
+                PacketKey.IS_ALIVE: client.get(PacketKey.IS_ALIVE),
+                PacketKey.WINS: client.get(PacketKey.WINS, 0)
             }
         
         body_data = dict()
