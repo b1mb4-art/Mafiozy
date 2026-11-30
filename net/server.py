@@ -3,6 +3,7 @@ import socket
 import time
 import threading
 import json
+import random
 
 from utils import receive_data, send_data, PacketKey, RequestType, MatchState, WeaponType, ActionKey, WeaponKey
 from config import *
@@ -317,7 +318,7 @@ class Server:
                 self.handle_pickup_weapon(player)
                 self.handle_shoot(player)
 
-        if counter_alive <= 1 and self.state == MatchState.PLAYING:
+        if counter_alive <= 0 and self.state == MatchState.PLAYING:
             self.state = MatchState.ROUND_OVER
         
         for stand in self.weapon_stands.values():
@@ -358,7 +359,7 @@ class Server:
                 PacketKey.COOLDOWN: 0,
                 PacketKey.SPRITE: sprite
             }
-            self.create_weapon(stand=self.weapon_stands[sprite.id], weapon_type=WeaponType.PISTOL)
+            self.create_weapon(stand=self.weapon_stands[sprite.id], weapon_type=random.choice(list(WEAPON_CONFIG.keys())))
     
     def update_stand(self, stand: dict):
         """ Создает оружие спустя отрезок времени """
@@ -371,7 +372,7 @@ class Server:
                 stand[PacketKey.COOLDOWN] -= self.tickrate_duration
             else:
                 stand[PacketKey.COOLDOWN] = 0
-                self.create_weapon(stand=stand, weapon_type=WeaponType.ASSAULT_RIFLE)
+                self.create_weapon(stand=stand, weapon_type=random.choice(list(WEAPON_CONFIG.keys())))
    
     def create_weapon(self, stand: dict=None, center_x=0, center_y=0, weapon_type: WeaponType=None):
         """ Создает оружие на стенде или по координатам """
@@ -409,6 +410,8 @@ class Server:
             PacketKey.X: x,
             PacketKey.Y: y,
             PacketKey.IS_AUTO: w_config[WeaponKey.IS_AUTO],
+            PacketKey.NEEDS_PUMP: w_config[WeaponKey.NEEDS_PUMP],
+            PacketKey.IS_CHAMBERED: True,
             PacketKey.WEAPON_TYPE: weapon_type,
             PacketKey.OWNER_ID: None,
             PacketKey.AMMO: w_config[WeaponKey.AMMO],
@@ -504,14 +507,14 @@ class Server:
         bullet[PacketKey.X] = bullet_sprite.center_x
         bullet[PacketKey.Y] = bullet_sprite.center_y
 
-    def create_bullet(self, x: float, y: float, direction: int, player_id: int, speed: int, lifetime):
+    def create_bullet(self, x: float, y: float, direction: int, player_id: int, speed: int, lifetime, size: tuple[int, int]):
         sprite = arcade.Sprite(center_x=x, center_y=y)
         sprite.texture = arcade.make_soft_square_texture(
             size=10,
             color=(0, 0, 255),
             outer_alpha=255
         )
-        sprite.width, sprite.height = BULLET_SIZE
+        sprite.width, sprite.height = size
         sprite.sync_hit_box_to_texture()
         
         engine = arcade.PhysicsEnginePlatformer(
@@ -537,7 +540,7 @@ class Server:
     def remove_bullet(self, bullet):
         if bullet[PacketKey.ID] in self.bullets:
             self.bullets.pop(bullet[PacketKey.ID])
-        
+
     def update_player(self, player: dict):
         """ Обновление положениея игрока и его действий """
         player_sprite: arcade.Sprite = player.get(PacketKey.SPRITE)
@@ -652,22 +655,35 @@ class Server:
         
         player[PacketKey.LAST_SHOT] = seq
         
+        if weapon[PacketKey.COOLDOWN] > 0:
+            return
+        
+        if weapon.get(PacketKey.NEEDS_PUMP) and not weapon.get(PacketKey.IS_CHAMBERED, True):
+            weapon[PacketKey.IS_CHAMBERED] = True
+            weapon[PacketKey.COOLDOWN] = WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]][WeaponKey.COOLDOWN]
+            return
+        
         if weapon.get(PacketKey.AMMO) <= 0:
-            # Нет патронов
+            # Щелчек
             ...
             return
         
-        if weapon[PacketKey.COOLDOWN] == 0:
+        recoil = WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]].get(WeaponKey.RECOIL, 0)
+        for i_ in range(WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]].get(WeaponKey.NUMBER_OF_BULLETS, 1)):
             self.create_bullet(
                 x=weapon[PacketKey.SPRITE].center_x,
-                y=weapon[PacketKey.SPRITE].center_y,
+                y=random.randint(int(weapon[PacketKey.SPRITE].center_y - recoil), int(weapon[PacketKey.SPRITE].center_y + recoil)),
                 direction=player.get(PacketKey.FACING),
                 player_id=player.get(PacketKey.ID),
                 speed=WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]][WeaponKey.BULLET_SPEED],
-                lifetime=WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]][WeaponKey.BULLET_LIFETIME]
+                lifetime=WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]][WeaponKey.BULLET_LIFETIME],
+                size=WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]].get(WeaponKey.BULLET_SIZE, BULLET_SIZE)
             )
-            weapon[PacketKey.COOLDOWN] = WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]][WeaponKey.COOLDOWN]
-            weapon[PacketKey.AMMO] -= 1
+        weapon[PacketKey.COOLDOWN] = WEAPON_CONFIG[weapon[PacketKey.WEAPON_TYPE]][WeaponKey.COOLDOWN]
+        weapon[PacketKey.AMMO] -= 1
+        
+        if weapon[PacketKey.NEEDS_PUMP]:
+            weapon[PacketKey.IS_CHAMBERED] = False
 
     def on_jump(self, player: dict):
         action = player.get(PacketKey.ACTION)

@@ -60,7 +60,8 @@ class PacketKey(StrEnum):
     AMMO = 'ammo'
     OWNER_ID = 'owner_id'
     COOLDOWN = 'cooldown'
-    
+    IS_CHAMBERED = 'is_chambered'    
+    NEEDS_PUMP = "needs_pump"
 
 class SpriteType(StrEnum):
     WEAPON_STAND = 'weapon_stand'
@@ -73,6 +74,7 @@ class WeaponType(StrEnum):
     ASSAULT_RIFLE = "assault_rifle"
     RIFLE = "rifle"
 
+
 class WeaponKey(StrEnum):
     SIZE = 'size'
     IS_AUTO = "is_auto"
@@ -81,6 +83,11 @@ class WeaponKey(StrEnum):
     BULLET_SPEED = "bullet_speed"
     BULLET_LIFETIME = "bullet_lifetime"
     COLOR = 'color'
+    NUMBER_OF_BULLETS = 'number of bullets'
+    BULLET_SIZE = 'bullet_size'
+    RECOIL = 'recoil'
+    NEEDS_PUMP = "needs_pump"
+
 
 class ActionKey(StrEnum):
     LEFT = "left"
@@ -90,3 +97,4 @@ class ActionKey(StrEnum):
     SHOT = 'shot'
     SHOOT = 'shoot'
     PICKUP_SEQ = 'pickup_seq'
+    
