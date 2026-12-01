@@ -160,6 +160,17 @@ class Server:
                 client[PacketKey.WINS] = 0
                 client[PacketKey.IS_ALIVE] = True
                 client[PacketKey.READY] = False
+                client[PacketKey.X] = 0
+                client[PacketKey.Y] = 0
+                client[PacketKey.ACTION] = PLAYER_DIRECTION.copy()
+                client[PacketKey.SPRITE].center_x = 0
+                client[PacketKey.SPRITE].center_y = 0
+                client[PacketKey.SPRITE].change_x = 0
+                client[PacketKey.SPRITE].change_y = 0
+                client[PacketKey.FACING] = 1
+                client[PacketKey.WEAPON_ID] = None
+                client[PacketKey.LAST_PICKUP_SEQ] = 0
+                client[PacketKey.LAST_SHOT] = 0
             self.state = MatchState.LOBBY
             print("Хост вернул, всех в лобби")
 
