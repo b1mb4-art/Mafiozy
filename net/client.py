@@ -194,7 +194,13 @@ class Client:
             except OSError:
                 pass
             print("Отключился от сервера")
-    
+
+    def return_to_lobby(self):
+        if self.host and self.server_addr:
+            send_data(self.server_socket, self.server_addr, {
+                PacketKey.REQUEST: RequestType.RETURN_LOBBY
+            })
+
     def start_game(self):
         """ Отправляет запрос начать игру """
         if self.host:
@@ -214,7 +220,7 @@ class Client:
         send_data(self.server_socket, self.server_addr, packet)
 
     def get_players_info(self) -> tuple[dict[int, dict], str, float]:
-        """Возвращает (словарь_игроков, текущее_состояние_матча)."""
+        """Возвращает (словарь_игроков, текущее_состояние_матча, таймер матча)."""
         with self.lock:
             return self.all_players.copy(), self.match_state, self.state_timer
     

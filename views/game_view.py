@@ -4,6 +4,7 @@ import math
 from net import Client
 from utils import PacketKey, ActionKey, WeaponType, disconnect_lobby, MatchState
 from scripts import Player, Level, Bullet, Weapon, Body
+from .result_view import ResultView
 
 from config import *
 
@@ -69,6 +70,11 @@ class GameView(arcade.View):
             disconnect_lobby(self.window)
             from .main_menu import MainMenu
             self.window.show_view(MainMenu(error_message=reason))
+            return
+
+        _, match_state, _ = self.client.get_players_info()
+        if match_state == MatchState.GAME_OVER:
+            self.window.show_view(ResultView())
             return
         
         if self.current_level_name != self.client.current_level_name:

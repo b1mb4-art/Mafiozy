@@ -20,7 +20,7 @@ class LobbyView(arcade.View):
 
         # блок со списком подключенных игроков
         self.players_list_label = gui.UILabel(
-            text="Ожидание списка игроков...",
+            text="Ожидание списка игроков...                  ",
             font_size=16,
             multiline=True,
             width=350,

@@ -329,7 +329,7 @@ class Server:
                 self.handle_pickup_weapon(player)
                 self.handle_shoot(player)
 
-        if counter_alive <= 0 and self.state == MatchState.PLAYING:
+        if counter_alive <= 1 and self.state == MatchState.PLAYING:
             print("Раунд закончился")
             self.state = MatchState.ROUND_OVER
         
