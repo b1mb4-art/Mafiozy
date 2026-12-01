@@ -1,3 +1,9 @@
+_internal/
+build/
+dist/
+*.spec
+Mafiozy.exe
+
 __pycache__/
 *.py[cod]
 *$py.class
