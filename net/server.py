@@ -16,7 +16,8 @@ class Server:
         
         # матч
         self.state = MatchState.LOBBY
-        self.current_level_name = ""
+        self.level_names = ["level_1", "level_2", "level_3", "level_4", "level_5", "level_6"]
+        self.current_level_name = random.choice(self.level_names)
         self.level = Level(is_server=True)
         self.collide_sprites = arcade.SpriteList(use_spatial_hash=True, lazy=True)
         self.spawn_sprites = arcade.SpriteList(use_spatial_hash=True, lazy=True)
@@ -654,7 +655,7 @@ class Server:
         if current_weapon_id is not None and current_weapon_id in self.weapons:
             weapon = self.weapons[current_weapon_id]
             weapon[PacketKey.OWNER_ID] = None
-            weapon[PacketKey.SPRITE].change_x = (10 + 5 * abs(player[PacketKey.SPRITE].change_x)) * player[PacketKey.FACING]
+            weapon[PacketKey.SPRITE].change_x = (10 + abs(player[PacketKey.SPRITE].change_x)) * player[PacketKey.FACING]
             weapon[PacketKey.SPRITE].change_y = 6
             weapon[PacketKey.COOLDOWN] = 0
             player[PacketKey.WEAPON_ID] = None
@@ -803,7 +804,7 @@ class Server:
             c += 1     
     
     def load_level(self):
-        self.current_level_name = "test"
+        self.current_level_name = random.choice(self.level_names)
         self.level.set_level_name(self.current_level_name)
         self.level.setup_level()
         self.collide_sprites = self.level.get_collide_sprites()
