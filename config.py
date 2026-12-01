@@ -1,6 +1,6 @@
 from utils import ActionKey, WeaponType, WeaponKey
 
-VERSION = '0.0.0'
+VERSION = '0.1.0'
 
 """ Основные константы """
 
