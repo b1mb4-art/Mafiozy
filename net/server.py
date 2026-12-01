@@ -265,11 +265,20 @@ class Server:
                 if client.get(PacketKey.READY):
                     num_ready += 1
             
-            if num_ready == num_clients:
+            if num_ready == num_clients and num_clients >= 2:
                 self.state = MatchState.ROUND_START
                 self.new_round()
 
                 print("Матч запущен")
+            elif num_clients < 2:
+                send_data(
+                    self.server_socket,
+                    addr,
+                    {
+                        PacketKey.REQUEST: RequestType.MESSAGE,
+                        PacketKey.MESSAGE: f"Не достаточно игроков в лобби"
+                    }
+                )
             else:
                 send_data(
                     self.server_socket,
